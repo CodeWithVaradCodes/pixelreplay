@@ -9,7 +9,7 @@ No frameworks, no libraries, no build step, no CDN. Deployable to Vercel as-is
 
 ## Run it
 
-- **Browser:** open `index.html` (or serve the folder with any static server, e.g. `npx serve .`).
+- **Browser:** serve the folder with a local static server and open it over HTTP — e.g. `python -m http.server 8000 --bind 127.0.0.1`, then visit http://127.0.0.1:8000/ (or `npx serve .`). Do **not** open `index.html` via `file://`: ES-module scripts and `localStorage` require an http origin and will fail from `file://`.
 - **Tests:** `node test.mjs` — prints PASS/FAIL per test and exits non-zero on failure.
 
 ## Files
@@ -97,7 +97,10 @@ core handles them safely (above).
   the current cell is computed from `clientX/clientY` against a cached
   `getBoundingClientRect()` taken on pointerdown.
 - Between the previous and current cell, `paintLine()` (Bresenham) interpolates so
-  fast drags have no gaps.
+  fast drags have no gaps. If the pointer leaves the grid, `lastCell` is reset to
+  -1, so re-entering does not draw a line across the gap. Only the pointer that
+  started the drag (matched by `activePointerId`) is honoured — a second touch
+  cannot hijack the stroke.
 - The stroke ends on `pointerup`, `pointercancel`, `lostpointercapture`, or window
   `blur`; the temporary window listeners are removed on release, so releasing
   outside the grid still ends the stroke cleanly.

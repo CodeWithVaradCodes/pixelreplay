@@ -5,10 +5,22 @@ const SIZE = 16;
 const CELLS = SIZE * SIZE;
 
 // localStorage adapter — every access guarded so a full/blocked store can never throw.
+// `storageHealthy` tracks the last persist attempt so status feedback stays truthful.
+let storageHealthy = true;
 const storage = {
-  getItem(key) { try { return window.localStorage.getItem(key); } catch { return null; } },
-  setItem(key, value) { try { window.localStorage.setItem(key, value); } catch { /* keep painting in-memory */ } },
+  getItem(key) {
+    try { const v = window.localStorage.getItem(key); storageHealthy = true; return v; }
+    catch { storageHealthy = false; return null; }
+  },
+  setItem(key, value) {
+    try { window.localStorage.setItem(key, value); storageHealthy = true; }
+    catch { storageHealthy = false; /* keep painting in-memory, but say so in the status line */ }
+  },
 };
+function storageWarning() {
+  return storageHealthy ? null
+    : '⚠ Browser storage unavailable/full — kept in memory only, will not survive refresh';
+}
 
 const studio = createStudio({ size: SIZE, storage, now: () => Date.now() });
 
@@ -64,7 +76,7 @@ function refreshHistoryUI() {
 }
 function afterEdit(msg) {
   refreshHistoryUI();
-  if (msg) setStatus(msg);
+  setStatus(storageWarning() || msg || '');
 }
 
 // --- Tools / colour ---
@@ -97,6 +109,7 @@ $('colorPicker').addEventListener('input', (e) => {
 
 // --- Pointer painting: ONE delegated listener set on the grid container ---
 let dragging = false;
+let activePointerId = null; // only events from the pointer that started the drag are honoured
 let dragRect = null; // cached on pointerdown; pointer capture makes e.target always the grid
 let lastCell = -1;
 let activeColor = null;
@@ -128,8 +141,9 @@ function paintLine(from, to, color) {
 
 function onPointerMove(e) {
   if (!dragging) return;
+  if (activePointerId !== null && e.pointerId !== activePointerId) return; // ignore other pointers/touches
   const idx = cellFromEvent(e);
-  if (idx < 0) return;
+  if (idx < 0) { lastCell = -1; return; } // left the grid: forget previous cell so re-entry doesn't draw a line across the gap
   if (lastCell >= 0 && idx !== lastCell) paintLine(lastCell, idx, activeColor);
   else if (idx !== lastCell) {
     if (studio.paintCell(idx, activeColor)) renderCell(idx, activeColor);
@@ -142,9 +156,11 @@ function removeWindowListeners() {
   window.removeEventListener('pointercancel', finishDrag);
   window.removeEventListener('blur', finishDrag);
 }
-function finishDrag() {
+function finishDrag(e) {
   if (!dragging) return;
+  if (e && e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) return;
   dragging = false;
+  activePointerId = null;
   studio.endStroke(); // ONE undo entry for the whole drag
   removeWindowListeners();
   lastCell = -1;
@@ -154,6 +170,7 @@ function finishDrag() {
 
 gridEl.addEventListener('pointerdown', (e) => {
   if (player.isRunning()) return; // editing disabled during replay
+  if (dragging) return; // a second pointer must not hijack or restart the stroke
   if (e.button !== undefined && e.button !== 0) return;
   dragRect = gridEl.getBoundingClientRect(); // cache first: cellFromEvent needs it, capture keeps target = grid afterwards
   const idx = cellFromEvent(e);
@@ -167,6 +184,7 @@ gridEl.addEventListener('pointerdown', (e) => {
     return;
   }
   dragging = true;
+  activePointerId = e.pointerId !== undefined ? e.pointerId : null;
   studio.beginStroke();
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', finishDrag);
@@ -285,4 +303,4 @@ $('exportBtn').addEventListener('click', () => {
 setColor(currentColor);
 renderAll();
 refreshHistoryUI();
-setStatus(studio.getHistory().length ? 'Restored your saved artwork' : 'Ready');
+setStatus(storageWarning() || (studio.getHistory().length ? 'Restored your saved artwork' : 'Ready'));

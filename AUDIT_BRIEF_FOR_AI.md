@@ -20,9 +20,10 @@
 - **GitHub:** https://github.com/CodeWithVaradCodes/pixelreplay
   (public, branch `main`, commit `c06763d` "PixelReplay: 16x16 pixel art studio
   with branching undo/redo and time-lapse replay")
-- **Local run:** `python -m http.server 8000 --bind 127.0.0.1` in the project
-  folder, then open http://127.0.0.1:8000/ (any static server works; opening
-  `index.html` via `file://` also works since there is no build step)
+- **Local run (required — do not use `file://`):** `python -m http.server 8000
+  --bind 127.0.0.1` in the project folder, then open http://127.0.0.1:8000/.
+  ES-module scripts and `localStorage` need an http origin; opening
+  `index.html` via `file://` fails (module CORS / storage behaviour).
 - **Tests:** `node test.mjs` (Node, no framework) — prints PASS/FAIL per test,
   exits non-zero on failure. Currently: **7/7 PASS, exit 0.**
 - **Deploy target:** Vercel as-is (pure static files, no configuration needed).
@@ -102,7 +103,7 @@ grid redraws the heart stroke by stroke while the studio grid is untouched.*
 | `test.mjs` | ~223 | 7 `node:assert` tests against `core.js` (fake clock, counting fake storage) |
 | `README.md` | ~133 | User-facing docs + answers to Q1/Q2 (full text in Appendix A) |
 | `AUDIT_BRIEF_FOR_AI.md` | — | This file |
-| `screenshots/` | 3 PNGs | `ui-studio.png`, `ui-controls.png`, `ui-replay.png` — real UI captures embedded above and in README |
+| `screenshots/` | 4 PNGs | `ui-studio.png`, `ui-controls.png`, `ui-replay.png`, `ui-mobile.png` — real UI captures embedded above and in README |
 
 No `package.json`, no dependencies, no build tooling — by design.
 
@@ -275,7 +276,14 @@ Classes/hooks: `.cell` with `data-i="0..255"`, `.swatch[data-color]`,
   added for `pointermove`, `pointerup`, `pointercancel`, `blur`; the initial
   cell is painted via `onPointerMove`.
 - `onPointerMove` uses `paintLine()` — **Bresenham interpolation** between the
-  previous and current cell so fast drags leave no gaps.
+  previous and current cell so fast drags leave no gaps. If the pointer moves
+  outside the grid (`cellFromEvent` = -1), `lastCell` is reset to -1, so
+  re-entering does not draw a line across the exit gap.
+- **Active pointer-ID protection:** the id of the pointer that started the drag
+  is stored (`activePointerId`); move/up/cancel events from any other pointer
+  are ignored, a second `pointerdown` during a drag is rejected, and
+  `finishDrag(e)` only ends the stroke for the active pointer (window `blur`,
+  which has no pointerId, always ends it).
 - `finishDrag()` (on pointerup/pointercancel/lostpointercapture/window blur):
   `studio.endStroke()`, then **removes all temporary window listeners**. Safe to
   call repeatedly (guarded by `dragging` flag).
@@ -305,6 +313,9 @@ Classes/hooks: `.cell` with `data-i="0..255"`, `.swatch[data-color]`,
 - Status line `#status` narrates actions; `#historyCount` shows recorded actions.
 - Persistence: `app.js` passes a guarded `localStorage` adapter into
   `createStudio`; refresh restores artwork + undo/redo history via `load()`.
+  The adapter tracks the last persist/read outcome (`storageHealthy`); if
+  storage is unavailable or full, the status line truthfully warns
+  "kept in memory only, will not survive refresh" instead of claiming a save.
 
 ### CSS (`style.css`)
 
@@ -361,7 +372,22 @@ should confirm each fix is present and look for siblings of the same bug class:
    forever. Fixed: on `setReplayUI(false)`, set every edit control
    `disabled = false`, *then* `refreshHistoryUI()` overrides undo/redo disabled
    state according to actual history.
-4. **Deployment/ops notes (not code bugs):**
+4. **Pointer-exit gap + multi-pointer hijack (fixed):** when the pointer left
+   the grid, `lastCell` kept its stale value, so re-entering far away drew a
+   Bresenham line across cells the pointer never hovered over. Fixed: reset
+   `lastCell = -1` whenever the computed cell is outside. Also added
+   active-pointer protection (`activePointerId`): only the pointer that began
+   the drag can move/end it, and a second `pointerdown` mid-drag is rejected —
+   previously a second touch/mouse event could paint into or end the stroke.
+5. **Storage-failure feedback was untruthful (fixed):** the adapter swallowed
+   `localStorage` errors while the UI still announced "Stroke saved ·
+   auto-saved". Fixed: the adapter records the outcome of the last read/write
+   (`storageHealthy`); on failure the status line warns the artwork is kept in
+   memory only and will not survive refresh.
+6. **Docs said `file://` works (fixed):** README/brief implied opening
+   `index.html` directly was fine. It is not (ES modules + storage need an
+   http origin). Docs now require a local static server.
+7. **Deployment/ops notes (not code bugs):**
    - The first `gh repo create … --push` printed a PowerShell "exit code 1"
      wrapper error from stderr, but the push itself succeeded (verified by
      `git status` showing `main...origin/main` in sync). Don't trust that exit
@@ -448,6 +474,36 @@ breaking change against tests 1–7.
 
 ---
 
+## 12. Real-browser test results (in-app Chromium, localhost:8000)
+
+Method note: the browser drag tool cannot target the gridcells (they are
+non-interactive and get no snapshot refs), so strokes were driven with real
+`PointerEvent`s dispatched at coordinates computed from the grid's bounding
+rect — this exercises the exact production handlers (pointerdown delegation,
+capture attempt, window move/up, Bresenham, `endStroke`). Buttons were clicked
+through their real handlers. Console errors were checked after every stage:
+**[] every time.**
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Click + diagonal drag (17→34→51) and fast jump (51→100) | PASS — Bresenham filled 67, 84; the whole drag was **1 history entry** |
+| 2 | Pointer exits grid mid-stroke, re-enters at cell 110 | PASS — `lastCell` reset: cells 102–108 **not** painted (no line across the gap); 110 painted |
+| 3 | Second pointer (`pointerId: 2`) moves / downs / ups mid-stroke | PASS — fully ignored (120/130 unpainted); stroke continued and ended only on pointer 1's up |
+| 4 | Revisit cell in same stroke, then Undo / Redo | PASS — one Undo cleared the entire stroke, Redo restored it exactly. (Different-colour revisit is covered by core test 1; UI captures colour at pointerdown, so mid-stroke colour change isn't possible.) |
+| 5 | Undo → paint new cell → Redo | PASS — redo button disabled, persisted redo length 0, Redo click was a no-op; separate Undo→Redo of the new cell also worked |
+| 6 | Storage failure (simulated quota throw on `setItem`) | PASS — status truthfully showed "⚠ Browser storage unavailable/full — kept in memory only…"; after restoring storage, status returned to "Stroke saved · auto-saved" |
+| 7 | Replay 1× with mid-run speed change to 4× (19 steps) | PASS — mid-run 8/19 with tools disabled + Stop visible; after switching, finished, status "Replay finished", exact artwork restored, tools re-enabled |
+| 8 | Replay speed button 2× clicked mid-run | PASS — button became active, `#speedSelect` synced to `2`, replay finished, tools enabled |
+| 9 | Stop Replay mid-run | PASS — status "Replay stopped", artwork intact, tools enabled, and no further frames/status change after a 700 ms wait |
+| 10 | Clear Board mid-replay | PASS — board empty, tools re-enabled, Replay button back, no stale frames after 700 ms |
+| 11 | Refresh persistence | PASS — painted [40,41,42] + history count 7 restored after reload, status "Restored your saved artwork" |
+| 12 | Bucket flood fill | PASS — filled all 256 cells from one click, **one** Undo restored [40,41,42] |
+| 13 | Eraser | PASS — erased cell 41 only; Undo restored it |
+| 14 | PNG export | PASS — real download `pixelreplay-16x16.png`, 2,393 bytes, verified 256×256 |
+| 15 | Narrow/mobile viewport (~598 px) | PASS — stacked layout, canvas on top, painting/status/export all worked; see `screenshots/ui-mobile.png` |
+
+Node suite after the Phase 1 fixes: `node test.mjs` → 7/7 PASS, exit 0.
+
 ## Appendix A — README.md (full verbatim text)
 
 # PixelReplay — 16×16 Pixel Art Studio (Script Wars 2026, Task 02)
@@ -461,7 +517,7 @@ No frameworks, no libraries, no build step, no CDN. Deployable to Vercel as-is
 
 ## Run it
 
-- **Browser:** open `index.html` (or serve the folder with any static server, e.g. `npx serve .`).
+- **Browser:** serve the folder with a local static server and open it over HTTP — e.g. `python -m http.server 8000 --bind 127.0.0.1`, then visit http://127.0.0.1:8000/ (or `npx serve .`). Do **not** open `index.html` via `file://`: ES-module scripts and `localStorage` require an http origin and will fail from `file://`.
 - **Tests:** `node test.mjs` — prints PASS/FAIL per test and exits non-zero on failure.
 
 ## Files
@@ -549,7 +605,10 @@ core handles them safely (above).
   the current cell is computed from `clientX/clientY` against a cached
   `getBoundingClientRect()` taken on pointerdown.
 - Between the previous and current cell, `paintLine()` (Bresenham) interpolates so
-  fast drags have no gaps.
+  fast drags have no gaps. If the pointer leaves the grid, `lastCell` is reset to
+  -1, so re-entering does not draw a line across the gap. Only the pointer that
+  started the drag (matched by `activePointerId`) is honoured — a second touch
+  cannot hijack the stroke.
 - The stroke ends on `pointerup`, `pointercancel`, `lostpointercapture`, or window
   `blur`; the temporary window listeners are removed on release, so releasing
   outside the grid still ends the stroke cleanly.
