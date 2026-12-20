@@ -115,8 +115,14 @@ core handles them safely (above).
 
 ## Screenshots
 
-> Add a screenshot or short screen recording of the studio and of a replay in
-> progress here before submitting (the folder is deployment-ready as-is).
+![PixelReplay studio with restored pixel artwork](screenshots/ui-studio.png)
+*Studio with sample artwork restored from localStorage.*
+
+![Colour palette and tools](screenshots/ui-controls.png)
+*Palette, custom colour picker, and Brush/Eraser/Bucket tools.*
+
+![Time-lapse replay mid-run](screenshots/ui-replay.png)
+*Replay in progress (20/70 cell steps), status shows "Replaying…".*
 
 ## Tests
 

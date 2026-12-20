@@ -51,6 +51,25 @@
    `createReplayPlayer`, `start`, `setSpeed`, `cancel`, `isRunning`
    (plus UI helpers `paintLine`, `cellFromEvent`, `finishDrag`, `renderAll`).
 
+## UI screenshots (actual captures, committed in `screenshots/`)
+
+Captured from the running app at http://127.0.0.1:8000/ (console errors: none).
+Sample artwork was seeded through the app's own saved-state format
+(`pixelreplay-v1` localStorage entry, one 70-cell stroke), then the page was
+reloaded. Captures were taken at 55% page zoom in a small browser viewport, so
+they show the stacked (narrow-width) layout; at desktop widths the panel sits
+left of the grid instead. Verify the desktop layout when auditing.
+
+![Studio with restored pixel artwork](screenshots/ui-studio.png)
+*Studio after reload: artwork + "Restored your saved artwork" from localStorage.*
+
+![Colour palette and tools](screenshots/ui-controls.png)
+*Palette swatches, custom colour picker (#ff4757), Brush/Eraser/Bucket tools.*
+
+![Time-lapse replay mid-run](screenshots/ui-replay.png)
+*Replay in progress at 20/70 cell steps (status: "Replaying…"); the shadow
+grid redraws the heart stroke by stroke while the studio grid is untouched.*
+
 ## 3. Original task requirements (from the hackathon statement, condensed)
 
 - 16×16 interactive grid, CSS Grid `repeat(16, 1fr)`, **event delegation** on the
@@ -83,6 +102,7 @@
 | `test.mjs` | ~223 | 7 `node:assert` tests against `core.js` (fake clock, counting fake storage) |
 | `README.md` | ~133 | User-facing docs + answers to Q1/Q2 (full text in Appendix A) |
 | `AUDIT_BRIEF_FOR_AI.md` | — | This file |
+| `screenshots/` | 3 PNGs | `ui-studio.png`, `ui-controls.png`, `ui-replay.png` — real UI captures embedded above and in README |
 
 No `package.json`, no dependencies, no build tooling — by design.
 
@@ -373,8 +393,10 @@ should confirm each fix is present and look for siblings of the same bug class:
   undo/redo/export/pointer-painting are disabled. This demonstrates the core's
   clear-cancels-replay path.
 - **PNG export:** transparent background for empty cells; 256×256 output.
-- **README screenshot section is a placeholder** telling the submitter to add a
-  screenshot/recording before submitting. This is the one known unfinished item.
+- **Screenshots:** real UI captures now live in `screenshots/`
+  (`ui-studio.png`, `ui-controls.png`, `ui-replay.png`), embedded above and in
+  the README. Caveat: captured at 55% zoom in a small viewport (stacked layout,
+  see above) — re-check the two-column desktop layout at a wide viewport.
 - **Colours** accept `#rgb` as well as `#rrggbb` (input colour pickers always
   produce `#rrggbb`, so this only matters for API/storage data).
 
@@ -413,8 +435,9 @@ UI (`app.js`/`index.html`/`style.css`) — needs a real browser:
 Repo/hygiene:
 - [ ] No frameworks/CDNs/build artefacts; IDs in §7 unchanged; required function
       names unchanged; README Q1/Q2 answers still match the code (Appendix A).
-- [ ] Known gap: README screenshots placeholder (§10) — is that acceptable to
-      submit without, or should the user capture one first?
+- [ ] Confirm the `screenshots/` images render (brief + README) and match the
+      current UI; re-capture at desktop width if the stacked-layout caveat (§10)
+      matters for judging, and consider adding a short screen recording.
 
 **Requested output format from the auditor:** findings grouped by severity
 (blocker / should-fix / nit), each with `file:function/line`, reproduction
@@ -544,8 +567,14 @@ core handles them safely (above).
 
 ## Screenshots
 
-> Add a screenshot or short screen recording of the studio and of a replay in
-> progress here before submitting (the folder is deployment-ready as-is).
+![PixelReplay studio with restored pixel artwork](screenshots/ui-studio.png)
+*Studio with sample artwork restored from localStorage.*
+
+![Colour palette and tools](screenshots/ui-controls.png)
+*Palette, custom colour picker, and Brush/Eraser/Bucket tools.*
+
+![Time-lapse replay mid-run](screenshots/ui-replay.png)
+*Replay in progress (20/70 cell steps), status shows "Replaying…".*
 
 ## Tests
 
