@@ -1,3 +1,7 @@
+:root{
+  --ease-out:cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out:cubic-bezier(0.77, 0, 0.175, 1);
+}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
@@ -22,8 +26,12 @@ body{
 .control-group:last-child{border-bottom:none;padding-bottom:2px}
 .control-group h2{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#9aa3b2;margin:0 0 10px}
 .palette{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.swatch{width:100%;aspect-ratio:1;border-radius:8px;border:2px solid #333a4d;cursor:pointer;padding:0}
-.swatch:hover{transform:scale(1.06)}
+.swatch{width:100%;aspect-ratio:1;border-radius:8px;border:2px solid #333a4d;cursor:pointer;padding:0;
+  transition:transform 160ms var(--ease-out),border-color 150ms ease,box-shadow 150ms ease}
+@media (hover:hover) and (pointer:fine){
+  .swatch:hover{transform:scale(1.06)}
+}
+.swatch:active{transform:scale(0.94)}
 .swatch.is-active{border-color:#fff;box-shadow:0 0 0 2px #ff4757}
 .custom-colour{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
 .custom-colour input[type=color]{width:52px;height:36px;border:none;background:none;cursor:pointer;padding:0}
@@ -32,17 +40,24 @@ body{
 .tool-btn{
   background:#222736;color:#e8eaf0;border:1px solid #333a4d;border-radius:9px;
   padding:9px 13px;font-size:14px;cursor:pointer;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease,border-color 150ms ease,opacity 150ms ease;
 }
-.tool-btn:hover:not(:disabled){background:#2b3044}
+@media (hover:hover) and (pointer:fine){
+  .tool-btn:hover:not(:disabled){background:#2b3044}
+}
+.tool-btn:active:not(:disabled){transform:scale(0.97)}
 .tool-btn.is-active{background:#ff4757;border-color:#ff4757;color:#fff;font-weight:700}
 .tool-btn.primary{background:#2ed573;border-color:#2ed573;color:#06240f;font-weight:700}
 .tool-btn.danger{border-color:#6b2733;color:#ff8fa0}
 .tool-btn:disabled{opacity:.38;cursor:not-allowed}
 .hint{color:#7c8598;font-size:12.5px;margin:8px 0 0}
 .speed-label{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
-.speed-select{background:#222736;color:#e8eaf0;border:1px solid #333a4d;border-radius:8px;padding:7px 10px}
+.speed-select{background:#222736;color:#e8eaf0;border:1px solid #333a4d;border-radius:8px;padding:7px 10px;
+  transition:background-color 150ms ease,border-color 150ms ease}
 .speed-row{display:flex;gap:8px;margin-top:10px}
-.speed-btn{background:#222736;color:#e8eaf0;border:1px solid #333a4d;border-radius:8px;padding:7px 14px;cursor:pointer}
+.speed-btn{background:#222736;color:#e8eaf0;border:1px solid #333a4d;border-radius:8px;padding:7px 14px;cursor:pointer;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease,border-color 150ms ease}
+.speed-btn:active{transform:scale(0.97)}
 .speed-btn.is-active{background:#ff4757;border-color:#ff4757;color:#fff;font-weight:700}
 .replay-progress{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:#9aa3b2}
 .replay-progress progress{flex:1;height:12px;accent-color:#2ed573}
@@ -51,10 +66,22 @@ body{
   display:grid;grid-template-columns:repeat(16,1fr);gap:1px;
   width:min(100%,640px);aspect-ratio:1;background:#2b3044;padding:1px;border-radius:10px;
   touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;
+  transition:opacity 200ms var(--ease-out);
 }
 .grid.replaying{opacity:.85;cursor:wait}
+/* No transition on .cell background: paint feedback must be instant, never lagged/smeared. */
 .cell{background:#1c1f28;border-radius:2px}
-.cell:hover{outline:1px solid #ffffff66;outline-offset:-1px}
+@media (hover:hover) and (pointer:fine){
+  .cell:hover{outline:1px solid #ffffff66;outline-offset:-1px}
+}
+/* Visible keyboard focus on every interactive control (unseen detail that compounds). */
+button:focus-visible,select:focus-visible,input:focus-visible{
+  outline:2px solid #fff;outline-offset:2px;
+}
+@media (prefers-reduced-motion: reduce){
+  .swatch,.tool-btn,.speed-btn,.speed-select,.grid{transition:none}
+  .swatch:hover,.swatch:active,.tool-btn:active:not(:disabled),.speed-btn:active{transform:none}
+}
 .stage-hint{color:#7c8598;font-size:13px;text-align:center;margin:0}
 .footer{padding:12px 22px;color:#5c6577;font-size:13px;border-top:1px solid #1d212e;text-align:center}
 @media (max-width:760px){
