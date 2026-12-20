@@ -26,7 +26,7 @@
   ES-module scripts and `localStorage` need an http origin; opening
   `index.html` via `file://` fails (module CORS / storage behaviour).
 - **Tests:** `node test.mjs` (Node, no framework) — prints PASS/FAIL per test,
-  exits non-zero on failure. Currently: **7/7 PASS, exit 0.**
+  exits non-zero on failure. Currently: **12/12 PASS, exit 0.**
 - **Deploy target:** Vercel as-is (pure static files, no configuration needed).
   GitHub repo exists; Vercel import had not been done at time of writing.
 
@@ -159,7 +159,8 @@ Returns an object with `size` plus: `beginStroke()`, `paintCell(idx, colour)`,
    `undoStack`, resets `redoStack = []`, persists, notifies).
 4. Painting a cell with its current colour is a no-op (returns `false`).
 5. `clearBoard()` is itself an undoable `{type:'clear', before}` entry.
-   Clearing an already-empty board is a no-op returning `false` (no entry).
+   Clearing an already-empty board is a no-op (no entry), but it still
+   notifies `{type:'clear'}` so a running replay cancels (FIX 2).
 6. `floodFill(startIdx, colour)` is **iterative** (explicit stack array + visited
    flags, no recursion) and **one call = one stroke** (one entry, one undo step).
    Filling with the region's existing colour is a no-op.
@@ -170,10 +171,13 @@ Returns an object with `size` plus: `beginStroke()`, `paintCell(idx, colour)`,
 9. `serialize()` returns JSON of exactly `{v:1, undo, redo}`. **Only that is ever
    persisted** (key `pixelreplay-v1`); the grid is derived, never stored.
 10. `load(json)` validates shape (`v===1`, arrays), every entry
-    (`isValidEntry`), 256 cells for `clear.before`, index ranges, and the colour
-    regex. Valid → rebuild grid by replaying the undo stack. Invalid/corrupt →
-    resets to an empty studio, returns the studio, **does not throw**, and does
-    not overwrite storage. `load` accepts a JSON string or an object.
+    (`isValidEntry` — rejects non-objects, unknown `type`, empty stroke
+    entries, duplicate cell indexes within one stroke, invalid index ranges,
+    invalid colours, and `clear.before` lengths ≠ 256), index ranges, and the
+    colour regex. Valid → rebuild grid by replaying the undo stack.
+    Invalid/corrupt or circular/non-JSON input → resets to an empty studio,
+    returns the studio, **does not throw**, and does not overwrite storage.
+    `load` accepts a JSON string or an object.
 11. If a `storage` adapter is passed to `createStudio`, saved state is loaded at
     construction (invalid saved data → empty studio). All storage reads/writes
     are try/catch-guarded; a throwing/full/blocked store degrades to in-memory.
@@ -210,12 +214,13 @@ function commitEntry(entry) {
 Returns `{ start(speed), setSpeed(s), cancel(), isRunning(), tick() }`
 (`tick` is an extra exported for deterministic fake-clock tests).
 
-- **Source of truth:** reads the **applied `undoStack`** via `studio.getHistory()`
-  at `start()`, starting **after the last `clear` entry** (undone strokes are on
+- **Source of truth:** reads the **complete applied `undoStack`** via
+  `studio.getHistory()` at `start()`, in original order (undone strokes are on
   the redo stack and are never replayed). There is no separate log.
-- **Never mutates the studio:** it flattens entries into per-cell steps
-  `[[idx, to], …]` and emits frames against a **shadow grid** (starting all-`null`,
-  correct because playback starts at genesis or right after a clear):
+- **Timeline:** stroke entries flatten into per-cell steps `[[idx, to], …]`
+  in order; a `clear` entry becomes a reset event: the shadow grid is blanked
+  and that reset is emitted as its own frame (`meta.idx === null`).
+  Frames are emitted against a **shadow grid** (starts all-`null`):
   `onFrame([...shadow], { index, total, idx })`.
 - **Timing:** accumulator pattern — `accumulator += elapsed * speed` in `tick()`,
   one frame per `REPLAY_STEP_MS` (50 ms) of accumulated time. The frame rate is
@@ -365,7 +370,6 @@ clock (`let t=0; now: () => t`, advancing `t` then calling `player.tick()`).
 Expected output ends with `All 7 tests passed` and exit code 0.
 
 ## 9. Recent fixes (bugs found during the build — verify they stay fixed)
-
 These were caught by re-reading/testing the first implementation. An auditor
 should confirm each fix is present and look for siblings of the same bug class:
 
@@ -410,7 +414,26 @@ should confirm each fix is present and look for siblings of the same bug class:
    inconsistently across platforms. Replaced with inline stroke SVGs
    (`.btn-icon`, inheriting `currentColor`); `screenshots/ui-controls.png`
    refreshed. IDs, `data-tool`, and text labels unchanged.
-9. **Deployment/ops notes (not code bugs):**
+9. **Backend patch applied — complete-history replay (FIX 1, applied):** old
+   `start()` skipped everything before the last `clear` entry, so
+   stroke → Clear → stroke lost the first stroke in the replay. Fixed:
+   `createReplayPlayer.start()` now reads the complete applied `undoStack`
+   in order; stroke entries flatten to per-cell steps, a `clear` entry
+   becomes a reset event (shadow grid blanked, emits its own frame with
+   `meta.idx === null`). Existing accumulator, speed, and token design
+   preserved; no separate event log.
+10. **clearBoard() on an already-empty board now notifies (FIX 2, applied):**
+   the old early `return false` skipped `notify`, so a running replay was
+   not cancelled when the real board was already empty (e.g. paint red →
+   erase red). `clearBoard()` now notifies `{type:'clear'}` in the empty
+   case too; it still returns `false` and creates no history entry.
+11. **isValidEntry() hardened (FIX 3, applied):** now rejects empty stroke
+   entries (`cells: []`) and duplicate cell indexes within one stroke
+   (in addition to all previous index/colour/before checks). `load()`
+   also wraps the clone/rebuild in try/catch so circular or
+   non-JSON-compatible data resets to the safe empty state instead of
+   throwing.
+12. **Deployment/ops notes (not code bugs):**
    - The first `gh repo create … --push` printed a PowerShell "exit code 1"
      wrapper error from stderr, but the push itself succeeded (verified by
      `git status` showing `main...origin/main` in sync). Don't trust that exit
@@ -431,7 +454,8 @@ should confirm each fix is present and look for siblings of the same bug class:
   optional `schedule`/`unschedule` injection, exported `REPLAY_STEP_MS`/`COLOR_RE`.
   Required names from the spec are all present unchanged.
 - **`paintCell` outside a stroke** commits a single-cell stroke (see §6.12).
-- **`clearBoard()` on an empty board** is a no-op (no history entry). Clearing a
+- **`clearBoard()` on an empty board** is a no-op (no history entry) but
+  still notifies `{type:'clear'}` (so a running replay cancels). Clearing a
   non-empty board mid-stroke discards the active stroke Map but includes the
   in-progress painting in `before` (grid is mutated live, so it's captured).
 - **Failed `load()`** resets in-memory state but does not overwrite storage.
@@ -452,7 +476,7 @@ should confirm each fix is present and look for siblings of the same bug class:
 ## 11. Suggested audit checklist for the receiving AI
 
 Core logic (`core.js`):
-- [ ] Re-run `node test.mjs`; confirm 7/7 PASS and exit 0. Try to break Q1/Q2
+- [ ] Re-run `node test.mjs`; confirm 12/12 PASS and exit 0. Try to break Q1/Q2
       invariants with your own cases (revisit-then-erase, undo during active
       stroke, flood fill whole board, fill from a wall cell, redo after clear).
 - [ ] Confirm replay can never mutate the studio or trigger persistence
@@ -524,9 +548,12 @@ through their real handlers. Console errors were checked after every stage:
 | 13 | Eraser | PASS — erased cell 41 only; Undo restored it |
 | 14 | PNG export | PASS — real download `pixelreplay-16x16.png`, 2,393 bytes, verified 256×256 |
 | 15 | Narrow/mobile viewport (~598 px) | PASS — stacked layout, canvas on top, painting/status/export all worked; see `screenshots/ui-mobile.png` |
-| 16 | Design-polish + SVG-icon pass (§9.7–8) | PASS — stylesheet contains `:active` scales, hover gate, `:focus-visible`, reduced-motion block; under emulated reduced-motion transitions compute to `none`; Brush/Eraser/Bucket contain `svg.btn-icon`, no emoji; console `[]`; refreshed `ui-controls.png` shows icons |
+| 16 | Design-polish + SVG-icon pass (§9.7–8) | PASS — stylesheet contains `:active` scales, hover gate, `:focus-visible`, reduced-motion block; under emulated reduced-motion transitions compute to `none`; Brush/Eraser/Bucket contain `svg.btn-icon`, no emoji; console `[]` (refreshed `ui-controls.png` shows icons) |
+| 17 | FIX 1: replay stroke → Clear → stroke, chronological, clear frame | PASS — frames `[0, null, 5]`, clear frame blank, final shadow grid = real grid |
+| 18 | FIX 2: paint red → erase red → board empty → start replay → `clearBoard()` | PASS — player cancelled, zero further frames |
+| 19–21 | FIX 3: empty stroke entry / duplicate index / circular object `load()` | PASS — all reset to empty studio, no throw |
 
-Node suite after the Phase 1 fixes: `node test.mjs` → 7/7 PASS, exit 0.
+Node suite: `node test.mjs` → 12/12 PASS (7 original + 5 new), exit 0.
 
 ## Appendix A — README.md (full verbatim text)
 
@@ -598,9 +625,12 @@ no recursion) and likewise commits as **one** entry — a 128-cell fill is one u
 
 Replay reads the **applied history — the `undoStack`, in order** — via
 `studio.getHistory()`. There is no separate log, so strokes you have undone are
-never replayed. `createReplayPlayer.start(speed)` snapshots the entries after the
-last `clear` entry, flattens them into per-cell steps, and emits frames
-(`onFrame(shadowGrid, {index, total, idx})`) against a **shadow grid**. It never
+never replayed. `createReplayPlayer.start(speed)` builds the full timeline from
+every applied entry: stroke entries flatten into per-cell steps
+(`[[idx, to], …]`) in their original order, and a `clear` entry blanks the
+shadow grid — that reset is emitted as its own frame (`meta.idx === null`).
+Frames are emitted against a **shadow grid** via
+`onFrame(shadowGrid, {index, total, idx})`. It never
 calls any mutating studio method, so `studio.getGrid()` is untouched by replay and
 nothing is persisted during playback.
 
@@ -613,7 +643,9 @@ one frame per `REPLAY_STEP_MS` (50 ms) of accumulated time.
   buttons and `#speedSelect` call `player.setSpeed(...)` directly.)
 - **Hitting Clear Board mid-run:** `clearBoard()` notifies subscribers; the replay
   player was subscribed at creation, so it cancels itself (bumps its token, stops
-  the timer). Its scheduled `tick()` loop checks the token and ignores stale ticks,
+  the timer). This also happens when the actual board is already empty, because
+  `clearBoard()` notifies even though it creates no history entry.
+  Its scheduled `tick()` loop checks the token and ignores stale ticks,
   so no further frames are emitted and `onDone` is not called. The studio board is
   left exactly as `clearBoard()` left it — the replay's shadow grid is discarded.
   `cancel()` does the same thing manually (the Stop button).

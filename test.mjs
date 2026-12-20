@@ -155,6 +155,79 @@ test('5. replay: stroke order, setSpeed mid-run, cancel, clearBoard cancels, stu
   assert.equal(storage.writes, 0);
 });
 
+test('8. replay of stroke -> clear -> stroke replays every action in order, with a clear frame', () => {
+  const s = createStudio();
+  stroke(s, [[0, RED]]);
+  assert.equal(s.clearBoard(), true);
+  stroke(s, [[5, BLUE]]);
+  const before = s.getGrid();
+  const frames = [];
+  let t = 0;
+  const p = createReplayPlayer({
+    studio: s, now: () => t,
+    onFrame: (g, meta) => frames.push({ g, meta }),
+    onDone: () => {},
+  });
+  assert.equal(p.start(1), true);
+  for (let i = 0; p.isRunning() && i < 50; i++) { t += REPLAY_STEP_MS; p.tick(); }
+  assert.equal(frames.length, 3); // cell 0, clear, cell 5
+  assert.deepEqual(frames.map((f) => f.meta.idx), [0, null, 5]); // clear frame has idx null
+  assert.ok(frames.every((f) => f.meta.total === 3));
+  assert.deepEqual(frames[1].g, emptyGrid()); // clear frame: shadow is blank
+  assert.deepEqual(frames[2].g, before); // final shadow grid equals the real grid
+  assert.deepEqual(s.getGrid(), before); // replay never mutated the studio
+  assert.equal(p.isRunning(), false);
+});
+
+test('9. clear on an already-empty board during replay stops the player, no further frames', () => {
+  const s = createStudio();
+  stroke(s, [[0, RED]]);
+  stroke(s, [[0, null]]);
+  assert.deepEqual(s.getGrid(), emptyGrid());
+  let t = 0; const frames = []; let done = 0;
+  const p = createReplayPlayer({
+    studio: s, now: () => t,
+    onFrame: () => frames.push(1),
+    onDone: () => { done++; },
+  });
+  assert.equal(p.start(1), true);
+  t += REPLAY_STEP_MS; p.tick();
+  const n = frames.length;
+  const ret = s.clearBoard(); // board is already empty: returns false
+  assert.equal(ret, false);
+  assert.equal(p.isRunning(), false); // but the running replay is cancelled
+  t += 10000; p.tick();
+  assert.equal(frames.length, n); // no further frames
+  assert.equal(done, 0);
+});
+
+test('10. load() rejects an empty persisted stroke entry', () => {
+  const s = createStudio();
+  assert.doesNotThrow(() => s.load(JSON.stringify({ v: 1, undo: [{ cells: [] }], redo: [] })));
+  assert.deepEqual(s.getGrid(), emptyGrid());
+  assert.equal(s.getHistory().length, 0);
+});
+
+test('11. load() rejects duplicate cell indexes within one stroke', () => {
+  const s = createStudio();
+  const json = JSON.stringify({ v: 1, undo: [{ cells: [[0, null, RED], [0, null, BLUE]] }], redo: [] });
+  assert.doesNotThrow(() => s.load(json));
+  assert.deepEqual(s.getGrid(), emptyGrid());
+  assert.equal(s.getHistory().length, 0);
+});
+
+test('12. load() survives circular / non-JSON objects', () => {
+  const s = createStudio();
+  const cyc = {}; cyc.self = cyc;
+  assert.doesNotThrow(() => s.load(cyc));
+  assert.deepEqual(s.getGrid(), emptyGrid());
+  const e = { cells: [[0, null, null]] };
+  e.circ = {}; e.circ.self = e.circ; // entry carries a circular reference
+  const circ = { v: 1, undo: [e], redo: [] };
+  assert.doesNotThrow(() => s.load(circ));
+  assert.deepEqual(s.getGrid(), emptyGrid());
+});
+
 test('6. floodFill against a vertical wall fills exactly 128 cells as one undo step', () => {
   const s = createStudio();
   const wall = [];

@@ -66,9 +66,12 @@ no recursion) and likewise commits as **one** entry — a 128-cell fill is one u
 
 Replay reads the **applied history — the `undoStack`, in order** — via
 `studio.getHistory()`. There is no separate log, so strokes you have undone are
-never replayed. `createReplayPlayer.start(speed)` snapshots the entries after the
-last `clear` entry, flattens them into per-cell steps, and emits frames
-(`onFrame(shadowGrid, {index, total, idx})`) against a **shadow grid**. It never
+never replayed. `createReplayPlayer.start(speed)` builds the full timeline from
+every applied entry: stroke entries flatten into per-cell steps
+(`[[idx, to], …]`) in their original order, and a `clear` entry blanks the
+shadow grid — that reset is emitted as its own frame (`meta.idx === null`).
+Frames are emitted against a **shadow grid** via
+`onFrame(shadowGrid, {index, total, idx})`. It never
 calls any mutating studio method, so `studio.getGrid()` is untouched by replay and
 nothing is persisted during playback.
 
@@ -81,7 +84,9 @@ one frame per `REPLAY_STEP_MS` (50 ms) of accumulated time.
   buttons and `#speedSelect` call `player.setSpeed(...)` directly.)
 - **Hitting Clear Board mid-run:** `clearBoard()` notifies subscribers; the replay
   player was subscribed at creation, so it cancels itself (bumps its token, stops
-  the timer). Its scheduled `tick()` loop checks the token and ignores stale ticks,
+  the timer). This also happens when the actual board is already empty, because
+  `clearBoard()` notifies even though it creates no history entry.
+  Its scheduled `tick()` loop checks the token and ignores stale ticks,
   so no further frames are emitted and `onDone` is not called. The studio board is
   left exactly as `clearBoard()` left it — the replay's shadow grid is discarded.
   `cancel()` does the same thing manually (the Stop button).

@@ -20,7 +20,14 @@ function isValidEntry(e, n) {
     return Array.isArray(e.before) && e.before.length === n && e.before.every(isValidColor);
   }
   if (e.type !== undefined) return false;
-  return Array.isArray(e.cells) && e.cells.every((c) => isCellTuple(c, n));
+  if (!Array.isArray(e.cells) || e.cells.length === 0) return false; // reject empty stroke entries
+  const seen = new Set(); // reject duplicate cell indexes within one stroke
+  for (const c of e.cells) {
+    if (!isCellTuple(c, n)) return false;
+    if (seen.has(c[0])) return false;
+    seen.add(c[0]);
+  }
+  return true;
 }
 function clone(x) {
   return JSON.parse(JSON.stringify(x));
@@ -134,7 +141,12 @@ export function createStudio({ size = 16, storage = null, now = Date.now } = {})
 
   function clearBoard() {
     activeStroke = null; // in-progress changes are already in `before`
-    if (grid.every((c) => c === null)) return false;
+    if (grid.every((c) => c === null)) {
+      // Still signal 'clear' so a running replay cancels, even though the
+      // actual board was already empty and no history entry is created.
+      notify({ type: 'clear' });
+      return false;
+    }
     const before = [...grid];
     grid = new Array(n).fill(null);
     commitEntry({ type: 'clear', before });
@@ -184,12 +196,19 @@ export function createStudio({ size = 16, storage = null, now = Date.now } = {})
       notify({ type: 'load' });
       return api;
     }
-    undoStack = clone(parsed.undo);
-    redoStack = clone(parsed.redo);
-    grid = new Array(n).fill(null); // grid is derived by replaying the undo stack
-    for (const entry of undoStack) {
-      if (entry.type === 'clear') grid = new Array(n).fill(null);
-      else for (const [idx, , to] of entry.cells) grid[idx] = to;
+    try {
+      undoStack = clone(parsed.undo);
+      redoStack = clone(parsed.redo);
+      grid = new Array(n).fill(null); // grid is derived by replaying the undo stack
+      for (const entry of undoStack) {
+        if (entry.type === 'clear') grid = new Array(n).fill(null);
+        else for (const [idx, , to] of entry.cells) grid[idx] = to;
+      }
+    } catch {
+      // Circular / non-JSON-compatible data: fall back to the safe empty state.
+      grid = new Array(n).fill(null);
+      undoStack = [];
+      redoStack = [];
     }
     notify({ type: 'load' });
     return api;
@@ -260,14 +279,16 @@ export function createReplayPlayer({ studio, now = Date.now, onFrame = () => {},
     const myToken = token;
     let history = [];
     try { history = studio.getHistory(); } catch { history = []; }
-    let from = 0; // start after the last 'clear' entry
-    history.forEach((e, i) => { if (e.type === 'clear') from = i + 1; });
+    // Build the complete applied timeline (FIX 1): every entry in order.
+    // Stroke entries become individual cell steps; a clear entry becomes a
+    // reset event that blanks the shadow grid and emits its own frame.
     steps = [];
-    for (const e of history.slice(from)) {
-      if (e.type === 'clear') continue;
-      for (const [idx, , to] of e.cells) steps.push([idx, to]);
+    for (const e of history) {
+      if (!e || typeof e !== 'object') continue;
+      if (e.type === 'clear') steps.push({ clear: true });
+      else if (Array.isArray(e.cells)) for (const [idx, , to] of e.cells) steps.push({ idx, to });
     }
-    shadow = new Array(n).fill(null); // board is empty right after a clear / at genesis
+    shadow = new Array(n).fill(null); // playback starts from a blank grid
     stepIndex = 0;
     accumulator = 0;
     lastTime = now();
@@ -286,10 +307,16 @@ export function createReplayPlayer({ studio, now = Date.now, onFrame = () => {},
     accumulator += elapsed * speed;
     while (running && myToken === token && accumulator >= REPLAY_STEP_MS && stepIndex < steps.length) {
       accumulator -= REPLAY_STEP_MS;
-      const [idx, to] = steps[stepIndex];
-      shadow[idx] = to;
+      const ev = steps[stepIndex];
+      if (ev.clear) {
+        shadow = new Array(n).fill(null); // a Clear entry resets the shadow grid
+      } else if (Number.isInteger(ev.idx) && ev.idx >= 0 && ev.idx < n) {
+        shadow[ev.idx] = ev.to;
+      }
       stepIndex++;
-      try { onFrame([...shadow], { index: stepIndex - 1, total: steps.length, idx }); }
+      try {
+        onFrame([...shadow], { index: stepIndex - 1, total: steps.length, idx: ev.clear ? null : ev.idx });
+      }
       catch { /* callback errors never break the player */ }
     }
     if (running && myToken === token && stepIndex >= steps.length) finish(myToken);
