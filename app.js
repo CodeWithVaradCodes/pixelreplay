@@ -391,15 +391,10 @@ const player = createReplayPlayer({
 });
 
 function computeReplayTotal() {
-  const hist = studio.getHistory();
-  let from = 0;
-  hist.forEach((e, i) => { if (e.type === 'clear') from = i + 1; });
-  let total = 0;
-  for (const e of hist.slice(from)) {
-    if (e && e.type === 'clear') continue;
-    if (e && Array.isArray(e.cells)) total += e.cells.length;
-  }
-  return total;
+  return studio.getHistory().reduce((total, entry) => {
+    if (entry?.type === 'clear') return total + 1;
+    return total + (Array.isArray(entry?.cells) ? entry.cells.length : 0);
+  }, 0);
 }
 
 replayBtn.addEventListener('click', () => {

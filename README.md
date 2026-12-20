@@ -2,10 +2,12 @@
 
 A pure-vanilla DOM-grid pixel art editor: click-and-drag painting, a branching
 Undo/Redo stack, flood fill, PNG export, auto-save to `localStorage`, and an
-animated time-lapse **Replay** that redraws your artwork stroke by stroke.
+animated time-lapse **Replay** that redraws your artwork cell by cell.
 
 No frameworks, no libraries, no build step, no CDN. Deployable to Vercel as-is
 (it is just static files).
+
+**Live demo (GitHub Pages):** https://codewithvaradcodes.github.io/pixelreplay/
 
 ## Run it
 
@@ -20,7 +22,7 @@ No frameworks, no libraries, no build step, no CDN. Deployable to Vercel as-is
 | `style.css` | CSS Grid layout (`repeat(16, 1fr)`), tool highlights, `touch-action:none`, `user-select:none` |
 | `core.js` | DOM-free logic: `createStudio({size, storage, now})` and `createReplayPlayer({studio, now, onFrame, onDone})`. Clock/storage are injected, so the same file runs in Node tests and in the browser. |
 | `app.js` | UI wiring only: event delegation, pointer capture, Bresenham interpolation, keyboard shortcuts, PNG export |
-| `test.mjs` | 7 tests using `node:assert` (no framework) |
+| `test.mjs` | 12 tests using `node:assert` (no framework) |
 
 ## Data structures
 
@@ -141,7 +143,13 @@ PASS 2. undo restores all 5 to null in one step; redo restores them
 PASS 3. undo then a new stroke empties the redo stack
 PASS 4. A->B->A in one stroke pushes nothing
 PASS 5. replay: stroke order, setSpeed mid-run, cancel, clearBoard cancels, studio untouched, no persist
+PASS 8. replay of stroke -> clear -> stroke replays every action in order, with a clear frame
+PASS 9. clear on an already-empty board during replay stops the player, no further frames
+PASS 10. load() rejects an empty persisted stroke entry
+PASS 11. load() rejects duplicate cell indexes within one stroke
+PASS 12. load() survives circular / non-JSON objects
 PASS 6. floodFill against a vertical wall fills exactly 128 cells as one undo step
 PASS 7. load() of corrupted JSON returns an empty studio and does not throw
-All 7 tests passed
+
+All 12 tests passed
 ```
