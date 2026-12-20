@@ -276,10 +276,12 @@ gridEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // Undo / Redo
 function doUndo() {
+  if (dragging) return;
   if (player.isRunning()) return;
   if (studio.undo()) { renderAll(); refreshHistoryUI(); updateSaveHint(); setStatus(storageOk ? 'Undone' : 'Undone (not saved)', storageOk ? 'active' : 'warn'); }
 }
 function doRedo() {
+  if (dragging) return;
   if (player.isRunning()) return;
   if (studio.redo()) { renderAll(); refreshHistoryUI(); updateSaveHint(); setStatus(storageOk ? 'Redone' : 'Redone (not saved)', storageOk ? 'active' : 'warn'); }
 }
@@ -292,10 +294,14 @@ window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
 
   if (mod) {
-    if (player.isRunning()) return; // ignored during replay
-    if (key === 'z' && e.shiftKey) { e.preventDefault(); doRedo(); return; }
-    if (key === 'z') { e.preventDefault(); doUndo(); return; }
-    if (key === 'y') { e.preventDefault(); doRedo(); return; }
+    if (key === 'z' || key === 'y') {
+      e.preventDefault(); // prevent browser undo/redo even when we ignore mid-drag
+      if (player.isRunning() || dragging) return; // ignored during replay or active drag
+      if (key === 'z' && e.shiftKey) { doRedo(); return; }
+      if (key === 'z') { doUndo(); return; }
+      if (key === 'y') { doRedo(); return; }
+    }
+    if (player.isRunning()) return;
     return;
   }
   if (e.altKey || e.isComposing) return;
@@ -398,7 +404,7 @@ function computeReplayTotal() {
 }
 
 replayBtn.addEventListener('click', () => {
-  if (player.isRunning()) return;
+  if (player.isRunning() || dragging) return;
   if (getHistoryInfo().histLen === 0) {
     syncProgressUI(-1, 0, 'Nothing to replay yet');
     setStatus('Nothing to replay yet', 'active');
@@ -428,10 +434,11 @@ stopReplayBtn.addEventListener('click', () => {
 // Clear / export
 $('clearBtn').addEventListener('click', () => {
   if (player.isRunning()) {
-    studio.clearBoard(); // core cancels replay
+    studio.clearBoard(); // core cancels replay (and clears any stale active stroke)
     setReplayUI(false);
     syncProgressUI(-1, 0, 'Replay stopped');
   } else {
+    finishDrag('clear'); // finalize any in-progress drag before clearing
     studio.clearBoard();
   }
   renderAll();
