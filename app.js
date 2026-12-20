@@ -25,6 +25,7 @@ const statusPill = $('statusPill');
 const statusText = $('statusText');
 const statusEl = $('status'); // preserved compatibility id
 const historyCountEl = $('historyCount');
+const historyLabelEl = document.querySelector('.panel-meta .panel-meta-label');
 const strokeCountChip = $('strokeCountChip');
 const undoBtn = $('undoBtn');
 const redoBtn = $('redoBtn');
@@ -126,7 +127,8 @@ function getHistoryInfo() {
 function refreshHistoryUI() {
   const { histLen, redoLen, strokes } = getHistoryInfo();
   const running = player.isRunning();
-  historyCountEl.textContent = String(histLen); // label "actions" is in HTML
+  historyCountEl.textContent = String(histLen);
+  if (historyLabelEl) historyLabelEl.textContent = histLen === 1 ? 'action' : 'actions';
   strokeCountChip.textContent = `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}`;
   undoBtn.disabled = running || histLen === 0;
   redoBtn.disabled = running || redoLen === 0;

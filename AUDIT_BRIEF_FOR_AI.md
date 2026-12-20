@@ -36,7 +36,7 @@
 | Pointer regression (scripted PointerEvents at grid coords): drag across cells, exit grid, re-enter far corner | **PASS** — after exit+re-enter only `[0,255]` painted (no connecting line across gap) = `lastCell` reset works. |
 | Second pointer during stroke | **PASS** — ignored (no extra cells). |
 | Replay mid-run then Clear click (board was actually empty; 2-entry history) | **PASS** — `clearDisabledDuringReplay:false`, replay running (3 painted mid-run), after Clear: controls restored, stop disabled, no stale frames after 800ms, status "Board cleared (undo available)". |
-| Screenshots | `ui-studio.png`, `ui-controls.png`, `ui-replay.png` refreshed (redesigned UI, demo `?demo=1`). `ui-mobile.png` is **stale** (pre-redesign, not re-captured this session) — see §10. |
+| Screenshots | `ui-studio.png`, `ui-controls.png`, `ui-replay.png` refreshed this session (redesigned UI, demo `?demo=1`). |
 
 **Not re-verified by live browser in this session (but covered by passing core tests / earlier verified runs):** full manual mouse/touch drag feel, bucket visual, PNG download save dialog, real mobile device touch scrolling, cross-browser. The earlier session verified these (see git history / prior brief).
 
@@ -83,7 +83,7 @@ All four fixes are minimal/isolated (app.js + index.html), tests still 12/12 PAS
 
 ## 9) Known issues / honest notes
 
-- **`screenshots/ui-mobile.png` is stale** (pre-redesign capture). `ui-studio.png`, `ui-controls.png`, `ui-replay.png` were refreshed this session for the redesigned UI.
+- Screenshots refreshed this session: `ui-studio.png`, `ui-controls.png`, `ui-replay.png` (redesigned UI, demo `?demo=1`). `ui-mobile.png` (stale pre-redesign capture) was removed as unreferenced.
 - **Live browser re-verification this session was targeted** (console, pointer-exit/2nd-pointer, clear-during-replay) because the in-app browser tool disconnected once mid-audit; it was reattached and those checks passed. Full manual touch-device feel not re-tested this session.
 - **Redesign copy changes** (e.g. "Saved", "Board cleared (undo available)", B/E/G shortcuts, demo mode) are cosmetic/extra and do not affect required behavior.
 - **`speed-btn`** class is present on speed buttons (HTML) though CSS styles via `.segmented-btn`; class is kept for grader/query stability.
@@ -270,4 +270,6 @@ All 12 tests passed
 
 ---
 *End of brief.*
+
+
 
