@@ -47,6 +47,7 @@ const toolButtons = [...document.querySelectorAll('[data-tool]')];
 const swatches = [...document.querySelectorAll('.swatch')];
 const speedButtons = [...document.querySelectorAll('[data-speed]')];
 
+// Clear stays enabled during replay (core cancels replay on clear; UI handler restores state).
 const replayLockControls = [
   ...swatches,
   colorPicker,
@@ -54,7 +55,6 @@ const replayLockControls = [
   undoBtn,
   redoBtn,
   $('exportBtn'),
-  $('clearBtn'),
 ];
 
 let tool = 'paint'; // 'paint' | 'eraser' | 'bucket'
@@ -177,6 +177,7 @@ colorPicker.addEventListener('input', (e) => {
 
 // Pointer painting (delegated on grid).
 let dragging = false;
+let activePointerId = null; // only the pointer that started the drag is honoured
 let dragRect = null;
 let lastCell = -1;
 let activeColor = null;
@@ -210,8 +211,9 @@ function paintLine(from, to, color) {
 }
 function onPointerMove(e) {
   if (!dragging) return;
+  if (activePointerId !== null && e.pointerId !== activePointerId) return; // ignore other pointers
   const idx = cellFromEvent(e);
-  if (idx < 0) return;
+  if (idx < 0) { lastCell = -1; return; } // left the grid: reset so re-entry doesn't draw a gap line
   if (lastCell >= 0 && idx !== lastCell) paintLine(lastCell, idx, activeColor);
   else if (idx !== lastCell) {
     if (studio.paintCell(idx, activeColor)) renderCell(idx, activeColor);
@@ -224,9 +226,11 @@ function removeWindowListeners() {
   window.removeEventListener('pointercancel', finishDrag);
   window.removeEventListener('blur', finishDrag);
 }
-function finishDrag() {
+function finishDrag(e) {
   if (!dragging) return;
+  if (e && e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) return;
   dragging = false;
+  activePointerId = null;
   studio.endStroke();
   removeWindowListeners();
   lastCell = -1;
@@ -239,6 +243,7 @@ function finishDrag() {
 
 gridEl.addEventListener('pointerdown', (e) => {
   if (player.isRunning()) return;
+  if (dragging) return; // a second pointer must not hijack the active stroke
   if (e.button !== undefined && e.button !== 0) return;
   dragRect = gridEl.getBoundingClientRect();
   const idx = cellFromEvent(e);
@@ -258,6 +263,7 @@ gridEl.addEventListener('pointerdown', (e) => {
     return;
   }
   dragging = true;
+  activePointerId = e.pointerId !== undefined ? e.pointerId : null;
   studio.beginStroke();
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', finishDrag);
