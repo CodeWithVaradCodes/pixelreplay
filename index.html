@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelReplay — 16×16 Pixel Art Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>PIXEL<em>REPLAY</em></span></div>
+  <p class="tagline">16×16 pixel art studio · branching undo/redo · time-lapse replay</p>
+  <p id="status" class="status" role="status" aria-live="polite">Ready</p>
+</header>
+
+<main class="layout">
+  <aside class="panel controls" aria-label="Studio controls">
+    <section class="control-group">
+      <h2>Colour</h2>
+      <div id="palette" class="palette" role="group" aria-label="Colour palette">
+        <button type="button" class="swatch is-active" data-color="#ff4757" style="background:#ff4757" aria-label="Red"></button>
+        <button type="button" class="swatch" data-color="#ffa502" style="background:#ffa502" aria-label="Orange"></button>
+        <button type="button" class="swatch" data-color="#ffdd59" style="background:#ffdd59" aria-label="Yellow"></button>
+        <button type="button" class="swatch" data-color="#2ed573" style="background:#2ed573" aria-label="Green"></button>
+        <button type="button" class="swatch" data-color="#1e90ff" style="background:#1e90ff" aria-label="Blue"></button>
+        <button type="button" class="swatch" data-color="#5352ed" style="background:#5352ed" aria-label="Indigo"></button>
+        <button type="button" class="swatch" data-color="#eccc68" style="background:#eccc68" aria-label="Sand"></button>
+        <button type="button" class="swatch" data-color="#ff6b81" style="background:#ff6b81" aria-label="Pink"></button>
+        <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
+        <button type="button" class="swatch" data-color="#747d8c" style="background:#747d8c" aria-label="Grey"></button>
+        <button type="button" class="swatch" data-color="#2f3542" style="background:#2f3542" aria-label="Dark grey"></button>
+        <button type="button" class="swatch" data-color="#000000" style="background:#000000" aria-label="Black"></button>
+      </div>
+      <label class="custom-colour">
+        <span>Custom</span>
+        <input id="colorPicker" class="custom-color" type="color" value="#ff4757" aria-label="Custom colour">
+        <span id="currentColor" class="current-colour">#ff4757</span>
+      </label>
+    </section>
+
+    <section class="control-group">
+      <h2>Tools</h2>
+      <div class="tool-row">
+        <button type="button" id="paintBtn" class="tool-btn is-active" data-tool="paint" aria-pressed="true">🖌 Brush</button>
+        <button type="button" id="eraserBtn" class="tool-btn" data-tool="eraser" aria-pressed="false">⌫ Eraser</button>
+        <button type="button" id="bucketBtn" class="tool-btn" data-tool="bucket" aria-pressed="false">🪣 Bucket</button>
+      </div>
+    </section>
+
+    <section class="control-group">
+      <h2>History</h2>
+      <div class="tool-row">
+        <button type="button" id="undoBtn" class="tool-btn" disabled>↶ Undo</button>
+        <button type="button" id="redoBtn" class="tool-btn" disabled>↷ Redo</button>
+      </div>
+      <p class="hint">Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z or Ctrl+Y redo</p>
+      <p class="hint"><span id="historyCount">0</span> recorded action(s)</p>
+    </section>
+
+    <section class="control-group">
+      <h2>Time-lapse replay</h2>
+      <div class="tool-row">
+        <button type="button" id="replayBtn" class="tool-btn primary">▶ Replay</button>
+        <button type="button" id="stopReplayBtn" class="tool-btn danger" hidden>■ Stop</button>
+      </div>
+      <label class="speed-label">Speed
+        <select id="speedSelect" class="speed-select" aria-label="Replay speed">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <div class="speed-row" role="group" aria-label="Replay speed buttons">
+        <button type="button" class="speed-btn is-active" data-speed="1">1×</button>
+        <button type="button" class="speed-btn" data-speed="2">2×</button>
+        <button type="button" class="speed-btn" data-speed="4">4×</button>
+      </div>
+      <div id="replayProgress" class="replay-progress" hidden>
+        <progress id="replayBar" max="100" value="0"></progress>
+        <span id="replayCount">0 / 0</span>
+      </div>
+    </section>
+
+    <section class="control-group">
+      <h2>Canvas</h2>
+      <div class="tool-row">
+        <button type="button" id="clearBtn" class="tool-btn danger">Clear board</button>
+        <button type="button" id="exportBtn" class="tool-btn">Export PNG</button>
+      </div>
+      <p class="hint">Your artwork auto-saves to this browser.</p>
+    </section>
+  </aside>
+
+  <section class="stage" aria-label="Pixel canvas">
+    <div id="grid" class="grid" role="grid" aria-label="16 by 16 pixel grid"></div>
+    <p class="stage-hint">Click or drag to paint · fast drags are interpolated so there are no gaps · release anywhere to end the stroke</p>
+  </section>
+</main>
+
+<footer class="footer">Pure vanilla HTML · CSS · JavaScript — no frameworks, no build step.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
