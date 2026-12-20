@@ -1,104 +1,235 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PixelReplay — 16×16 Pixel Art Studio</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PixelReplay — Pixel Art Studio</title>
+  <meta name="description" content="A 16×16 pixel art studio with branching undo/redo and time-lapse replay.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>PIXEL<em>REPLAY</em></span></div>
-  <p class="tagline">16×16 pixel art studio · branching undo/redo · time-lapse replay</p>
-  <p id="status" class="status" role="status" aria-live="polite">Ready</p>
-</header>
-
-<main class="layout">
-  <aside class="panel controls" aria-label="Studio controls">
-    <section class="control-group">
-      <h2>Colour</h2>
-      <div id="palette" class="palette" role="group" aria-label="Colour palette">
-        <button type="button" class="swatch is-active" data-color="#ff4757" style="background:#ff4757" aria-label="Red"></button>
-        <button type="button" class="swatch" data-color="#ffa502" style="background:#ffa502" aria-label="Orange"></button>
-        <button type="button" class="swatch" data-color="#ffdd59" style="background:#ffdd59" aria-label="Yellow"></button>
-        <button type="button" class="swatch" data-color="#2ed573" style="background:#2ed573" aria-label="Green"></button>
-        <button type="button" class="swatch" data-color="#1e90ff" style="background:#1e90ff" aria-label="Blue"></button>
-        <button type="button" class="swatch" data-color="#5352ed" style="background:#5352ed" aria-label="Indigo"></button>
-        <button type="button" class="swatch" data-color="#eccc68" style="background:#eccc68" aria-label="Sand"></button>
-        <button type="button" class="swatch" data-color="#ff6b81" style="background:#ff6b81" aria-label="Pink"></button>
-        <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
-        <button type="button" class="swatch" data-color="#747d8c" style="background:#747d8c" aria-label="Grey"></button>
-        <button type="button" class="swatch" data-color="#2f3542" style="background:#2f3542" aria-label="Dark grey"></button>
-        <button type="button" class="swatch" data-color="#000000" style="background:#000000" aria-label="Black"></button>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="brand-name">
+          <span class="brand-title">PixelReplay</span>
+          <span class="brand-sub">16×16 pixel art studio</span>
+        </div>
       </div>
-      <label class="custom-colour">
-        <span>Custom</span>
-        <input id="colorPicker" class="custom-color" type="color" value="#ff4757" aria-label="Custom colour">
-        <span id="currentColor" class="current-colour">#ff4757</span>
-      </label>
-    </section>
 
-    <section class="control-group">
-      <h2>Tools</h2>
-      <div class="tool-row">
-        <button type="button" id="paintBtn" class="tool-btn is-active" data-tool="paint" aria-pressed="true"><svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.5 3.5l6 6L9 21H3v-6L14.5 3.5z"/><path d="M12 6l6 6"/></svg>Brush</button>
-        <button type="button" id="eraserBtn" class="tool-btn" data-tool="eraser" aria-pressed="false"><svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>Eraser</button>
-        <button type="button" id="bucketBtn" class="tool-btn" data-tool="bucket" aria-pressed="false"><svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 11l4.5-6h5L19 11l-1.8 9H6.8L5 11z"/><path d="M4 11h16"/><path d="M12 15.2c1.1 1.3 1.9 2.2 1.9 3.1a1.9 1.9 0 1 1-3.8 0c0-.9.8-1.8 1.9-3.1z"/></svg>Bucket</button>
+      <div class="topbar-center">
+        <div class="status-pill" id="statusPill" role="status" aria-live="polite">
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="statusText">Ready to draw</span>
+          <!-- preserved ID for compatibility -->
+          <span id="status" class="sr-only">Ready to draw</span>
+        </div>
       </div>
-    </section>
 
-    <section class="control-group">
-      <h2>History</h2>
-      <div class="tool-row">
-        <button type="button" id="undoBtn" class="tool-btn" disabled>↶ Undo</button>
-        <button type="button" id="redoBtn" class="tool-btn" disabled>↷ Redo</button>
+      <div class="topbar-actions">
+        <div class="topbar-badge" aria-hidden="true">Studio mode</div>
+        <button type="button" class="btn btn-ghost export-btn" id="exportBtn" aria-label="Export PNG">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v2h14v-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="btn-label">Export PNG</span>
+        </button>
       </div>
-      <p class="hint">Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z or Ctrl+Y redo</p>
-      <p class="hint"><span id="historyCount">0</span> recorded action(s)</p>
-    </section>
+    </header>
 
-    <section class="control-group">
-      <h2>Time-lapse replay</h2>
-      <div class="tool-row">
-        <button type="button" id="replayBtn" class="tool-btn primary">▶ Replay</button>
-        <button type="button" id="stopReplayBtn" class="tool-btn danger" hidden>■ Stop</button>
-      </div>
-      <label class="speed-label">Speed
-        <select id="speedSelect" class="speed-select" aria-label="Replay speed">
-          <option value="1">1×</option>
-          <option value="2">2×</option>
-          <option value="4">4×</option>
-        </select>
-      </label>
-      <div class="speed-row" role="group" aria-label="Replay speed buttons">
-        <button type="button" class="speed-btn is-active" data-speed="1">1×</button>
-        <button type="button" class="speed-btn" data-speed="2">2×</button>
-        <button type="button" class="speed-btn" data-speed="4">4×</button>
-      </div>
-      <div id="replayProgress" class="replay-progress" hidden>
-        <progress id="replayBar" max="100" value="0"></progress>
-        <span id="replayCount">0 / 0</span>
-      </div>
-    </section>
+    <main class="workspace">
+      <aside class="rail rail-left" aria-label="Tools">
+        <section class="panel panel-tools">
+          <div class="panel-header">
+            <h2 class="panel-title">Tools</h2>
+            <span class="panel-meta" id="toolMeta">Brush</span>
+          </div>
+          <div class="tool-grid" role="radiogroup" aria-label="Drawing tool">
+            <button type="button" id="paintBtn" class="tool-btn is-active" data-tool="paint" aria-pressed="true" aria-label="Brush tool (B)">
+              <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M14.5 4.5l5 5L8 21H3v-5L14.5 4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.5 6.5l5 5" stroke="currentColor" stroke-width="1.6"/></svg></span>
+              <span class="tool-label">Brush</span>
+              <kbd class="tool-kbd">B</kbd>
+            </button>
+            <button type="button" id="eraserBtn" class="tool-btn" data-tool="eraser" aria-pressed="false" aria-label="Eraser tool (E)">
+              <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M7 21h13M5.5 13.5 13 6l5 5-7.5 7.5a2 2 0 0 1-1.4.6H7.4a2 2 0 0 1-1.4-.6l-.5-.5a2 2 0 0 1 0-2.8l0 0Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="tool-label">Eraser</span>
+              <kbd class="tool-kbd">E</kbd>
+            </button>
+            <button type="button" id="bucketBtn" class="tool-btn" data-tool="bucket" aria-pressed="false" aria-label="Bucket fill tool (G)">
+              <span class="tool-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="m7 7 8.5 8.5a1.5 1.5 0 0 1 0 2.1L13 20.1a2 2 0 0 1-2.8 0l-5.8-5.8a2 2 0 0 1 0-2.8L7 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m7 7 3-3 7 7-3 3L7 7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M19 14s2 2.2 2 3.5a2 2 0 1 1-4 0c0-1.3 2-3.5 2-3.5Z" fill="currentColor" opacity=".9"/></svg></span>
+              <span class="tool-label">Bucket</span>
+              <kbd class="tool-kbd">G</kbd>
+            </button>
+          </div>
+        </section>
 
-    <section class="control-group">
-      <h2>Canvas</h2>
-      <div class="tool-row">
-        <button type="button" id="clearBtn" class="tool-btn danger">Clear board</button>
-        <button type="button" id="exportBtn" class="tool-btn">Export PNG</button>
-      </div>
-      <p class="hint">Your artwork auto-saves to this browser.</p>
-    </section>
-  </aside>
+        <section class="panel panel-color">
+          <div class="panel-header">
+            <h2 class="panel-title">Colour</h2>
+            <span class="panel-meta mono" id="currentColorLabel">#FF5A5A</span>
+          </div>
+          <div class="palette" id="palette" aria-label="Colour palette">
+            <button type="button" class="swatch is-active" data-color="#FF5A5A" style="--swatch:#FF5A5A" aria-label="Coral" aria-pressed="true"></button>
+            <button type="button" class="swatch" data-color="#FF9F43" style="--swatch:#FF9F43" aria-label="Orange" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#FFD166" style="--swatch:#FFD166" aria-label="Yellow" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#7AE582" style="--swatch:#7AE582" aria-label="Green" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#4ECDC4" style="--swatch:#4ECDC4" aria-label="Teal" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#5DA9FF" style="--swatch:#5DA9FF" aria-label="Blue" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#7C6CFF" style="--swatch:#7C6CFF" aria-label="Violet" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#FF7EB6" style="--swatch:#FF7EB6" aria-label="Pink" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#F5F3EE" style="--swatch:#F5F3EE" aria-label="Off white" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#A8B0C0" style="--swatch:#A8B0C0" aria-label="Light grey" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#5B6474" style="--swatch:#5B6474" aria-label="Grey" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#1F2430" style="--swatch:#1F2430" aria-label="Ink" aria-pressed="false"></button>
+          </div>
+          <div class="color-row">
+            <label class="color-picker-wrap" for="colorPicker" title="Pick a custom colour">
+              <span class="color-picker-label">Custom</span>
+              <span class="color-picker-control">
+                <input id="colorPicker" class="color-input" type="color" value="#FF5A5A" aria-label="Custom colour">
+                <span class="color-picker-swatch" id="pickerSwatch" aria-hidden="true"></span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="color-picker-icon"><path d="m15 5 4 4M3 21l3.8-1 11-11a1.5 1.5 0 0 0 0-2.1l-1.7-1.7a1.5 1.5 0 0 0-2.1 0l-11 11L3 21Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </label>
+            <div class="active-color-chip" aria-hidden="true">
+              <span class="active-color-dot" id="activeColorDot"></span>
+              <span class="mono" id="activeColorHex">#FF5A5A</span>
+              <span id="currentColor" class="sr-only">#FF5A5A</span>
+            </div>
+          </div>
+        </section>
+      </aside>
 
-  <section class="stage" aria-label="Pixel canvas">
-    <div id="grid" class="grid" role="grid" aria-label="16 by 16 pixel grid"></div>
-    <p class="stage-hint">Click or drag to paint · fast drags are interpolated so there are no gaps · release anywhere to end the stroke</p>
-  </section>
-</main>
+      <section class="stage-area" aria-label="Canvas workspace">
+        <div class="canvas-card" id="canvasCard">
+          <div class="canvas-card-top">
+            <div class="canvas-title-wrap">
+              <span class="canvas-title">PIXEL GRID</span>
+              <span class="canvas-size">16 × 16 CELLS</span>
+            </div>
+            <div class="canvas-meta">
+              <span class="meta-chip" id="strokeCountChip">0 strokes</span>
+            </div>
+          </div>
 
-<footer class="footer">Pure vanilla HTML · CSS · JavaScript — no frameworks, no build step.</footer>
-<script type="module" src="app.js"></script>
+          <div class="canvas-frame" id="canvasFrame">
+            <div class="grid" id="grid" role="grid" aria-label="16 by 16 pixel grid"></div>
+            <div class="replay-overlay" id="replayOverlay" aria-hidden="true">
+              <div class="replay-badge">
+                <span class="replay-badge-dot"></span>
+                <span>Replaying</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="canvas-footer">
+            <p class="canvas-hint">
+              <span class="hint-desktop">Click or drag to paint. Release anywhere to finish a stroke.</span>
+              <span class="hint-touch">Tap or drag to paint.</span>
+            </p>
+            <p class="canvas-hint subtle" id="saveHint">Checking save status…</p>
+          </div>
+        </div>
+      </section>
+
+      <aside class="rail rail-right" aria-label="History and replay">
+        <section class="panel panel-history">
+          <div class="panel-header">
+            <h2 class="panel-title">History</h2>
+            <span class="panel-meta"><span id="historyCount" class="mono">0</span> <span class="panel-meta-label">actions</span></span>
+          </div>
+          <div class="history-actions">
+            <button type="button" class="btn btn-secondary" id="undoBtn" disabled aria-label="Undo (Ctrl+Z)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7H3.5V3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 7a8 8 0 1 0 2-2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <span>Undo</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="redoBtn" disabled aria-label="Redo (Ctrl+Shift+Z)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17 7h3.5V3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 7a8 8 0 1 1-2-2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <span>Redo</span>
+            </button>
+          </div>
+          <p class="help-text"><span class="kbd-combo"><kbd>Ctrl</kbd> <kbd>Z</kbd></span> undo <span class="sep">·</span> <span class="kbd-combo"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></span> redo</p>
+        </section>
+
+        <section class="panel panel-replay">
+          <div class="panel-header">
+            <h2 class="panel-title">Time-lapse</h2>
+            <span class="panel-meta" id="replayMeta">Cell by cell</span>
+          </div>
+          <p class="panel-copy">Watch your artwork rebuild cell by cell, in recorded order.</p>
+
+          <div class="replay-controls">
+            <button type="button" class="btn btn-primary btn-play" id="replayBtn" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 6.5v11l9-5.5L8 6.5Z"/></svg>
+              <span id="replayBtnLabel">Play replay</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-stop" id="stopReplayBtn" disabled aria-disabled="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+              <span>Stop</span>
+            </button>
+          </div>
+
+          <div class="speed-block">
+            <span class="speed-label">Speed</span>
+            <div class="segmented" role="radiogroup" aria-label="Replay speed">
+              <button type="button" class="speed-btn segmented-btn is-active" data-speed="1" aria-pressed="true">1×</button>
+              <button type="button" class="speed-btn segmented-btn" data-speed="2" aria-pressed="false">2×</button>
+              <button type="button" class="speed-btn segmented-btn" data-speed="4" aria-pressed="false">4×</button>
+            </div>
+            <!-- Preserved original select (functional, visually tucked) -->
+            <label class="speed-select-wrap" for="speedSelect">
+              <span class="sr-only">Replay speed select</span>
+              <select id="speedSelect" class="speed-select" aria-label="Replay speed select">
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="progress-wrap" id="progressWrap">
+            <div class="progress-track" aria-hidden="true">
+              <div class="progress-fill" id="progressFill" style="transform:scaleX(0)"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="progressLabel">Ready to replay</span>
+              <span class="mono" id="progressCount"><span id="replayCount">0 / 0</span></span>
+            </div>
+            <!-- Preserved original replayProgress/replayBar IDs -->
+            <div id="replayProgress" class="sr-only" aria-hidden="true">
+              <progress id="replayBar" max="100" value="0"></progress>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel panel-board">
+          <div class="panel-header">
+            <h2 class="panel-title">Board</h2>
+          </div>
+          <div class="board-actions">
+            <button type="button" class="btn btn-ghost-danger" id="clearBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Clear board</span>
+            </button>
+          </div>
+          <p class="help-text">Clearing is undoable.</p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>Vanilla HTML, CSS &amp; JS</span>
+      <span class="footer-dot" aria-hidden="true"></span>
+      <span>256 DOM cells</span>
+      <span class="footer-dot" aria-hidden="true"></span>
+      <span>Branching undo/redo</span>
+    </footer>
+  </div>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
