@@ -18,8 +18,9 @@
   with click-and-drag painting, a branching Undo/Redo stack, an animated
   time-lapse Replay, flood fill, PNG export, and `localStorage` persistence.
 - **GitHub:** https://github.com/CodeWithVaradCodes/pixelreplay
-  (public, branch `main`, commit `c06763d` "PixelReplay: 16x16 pixel art studio
-  with branching undo/redo and time-lapse replay")
+  (public, branch `main`, HEAD `79dc0da` "Replace emoji tool glyphs with inline
+  SVG icons (brush/eraser/bucket)"; full log via `git log --oneline`:
+  c06763d → 14b3141 → 37a8b6b → 7a5887a → 509336a → 79dc0da)
 - **Local run (required — do not use `file://`):** `python -m http.server 8000
   --bind 127.0.0.1` in the project folder, then open http://127.0.0.1:8000/.
   ES-module scripts and `localStorage` need an http origin; opening
@@ -97,7 +98,7 @@ grid redraws the heart stroke by stroke while the studio grid is untouched.*
 | File | Lines | Role |
 |---|---|---|
 | `index.html` | ~104 | Semantic page: topbar, control panel (palette/tools/history/replay/canvas), empty `#grid` container (cells built by JS), `<script type="module" src="app.js">` |
-| `style.css` | ~65 | Dark studio theme; `.grid` uses `grid-template-columns:repeat(16,1fr)`, `touch-action:none`, `user-select:none`; responsive stacking under 760px |
+| `style.css` | ~94 | Dark studio theme; `.grid` uses `grid-template-columns:repeat(16,1fr)`, `touch-action:none`, `user-select:none`; responsive stacking under 760px; design-engineering motion/focus/reduced-motion rules (see §7) |
 | `core.js` | ~310 | **All logic, DOM-free.** Exports `createStudio`, `createReplayPlayer`, `REPLAY_STEP_MS` (=50), `COLOR_RE` |
 | `app.js` | ~288 | **UI wiring only.** Imports from `core.js`; building 256 cells, pointer handling, keyboard, replay UI state, PNG export |
 | `test.mjs` | ~223 | 7 `node:assert` tests against `core.js` (fake clock, counting fake storage) |
@@ -295,6 +296,16 @@ Classes/hooks: `.cell` with `data-i="0..255"`, `.swatch[data-color]`,
 - Palette swatches set colour + switch to brush; `#colorPicker` (`input` event)
   does the same with the picked hex; `#currentColor` echoes the hex.
   Eraser paints `null`. Active tool/swatch get `.is-active` + `aria-pressed`.
+- **Icons & motion (design-engineering pass, CSS-only):** Brush/Eraser/Bucket
+  buttons carry inline 15×15 stroke SVG icons (`.btn-icon`, `currentColor`,
+  `aria-hidden`) — no emoji glyphs. Buttons/swatches have `:active` press
+  feedback (`scale(0.97)`, swatch `0.94`), 160 ms transitions on the custom
+  `--ease-out: cubic-bezier(0.23,1,0.32,1)` for transform and 150 ms `ease` for
+  colour/border; hover effects are gated behind
+  `@media (hover:hover) and (pointer:fine)`; `:focus-visible` rings on all
+  controls; `@media (prefers-reduced-motion: reduce)` disables transform
+  transitions. `.cell` background deliberately has **no** transition (paint
+  feedback must be instant).
 - Undo/Redo buttons call `studio.undo()/redo()`; `keydown` handles
   Ctrl/⌘+Z (undo), Ctrl/⌘+Shift+Z and Ctrl+Y (redo), `preventDefault` when
   handled. **All ignored while replay is running.** Undo/redo button disabled
@@ -387,7 +398,19 @@ should confirm each fix is present and look for siblings of the same bug class:
 6. **Docs said `file://` works (fixed):** README/brief implied opening
    `index.html` directly was fine. It is not (ES modules + storage need an
    http origin). Docs now require a local static server.
-7. **Deployment/ops notes (not code bugs):**
+7. **Design-engineering polish (applied, CSS-only):** buttons/swatches had no
+   press feedback, hover scale snapped instantly and also fired on touch, there
+   were no focus-visible rings and no reduced-motion handling. Fixed with
+   `:active` scales, custom `--ease-out` transitions (transform/opacity/colour
+   only), hover gated to `(hover:hover) and (pointer:fine)`, `:focus-visible`
+   outlines, and a reduced-motion block. Verified in-browser: rules present in
+   computed styles; under an emulated `prefers-reduced-motion: reduce` the
+   transitions correctly compute to `none`.
+8. **Emoji tool glyphs replaced with SVG icons (applied):** 🖌/⌫/🪣 render
+   inconsistently across platforms. Replaced with inline stroke SVGs
+   (`.btn-icon`, inheriting `currentColor`); `screenshots/ui-controls.png`
+   refreshed. IDs, `data-tool`, and text labels unchanged.
+9. **Deployment/ops notes (not code bugs):**
    - The first `gh repo create … --push` printed a PowerShell "exit code 1"
      wrapper error from stderr, but the push itself succeeded (verified by
      `git status` showing `main...origin/main` in sync). Don't trust that exit
@@ -501,6 +524,7 @@ through their real handlers. Console errors were checked after every stage:
 | 13 | Eraser | PASS — erased cell 41 only; Undo restored it |
 | 14 | PNG export | PASS — real download `pixelreplay-16x16.png`, 2,393 bytes, verified 256×256 |
 | 15 | Narrow/mobile viewport (~598 px) | PASS — stacked layout, canvas on top, painting/status/export all worked; see `screenshots/ui-mobile.png` |
+| 16 | Design-polish + SVG-icon pass (§9.7–8) | PASS — stylesheet contains `:active` scales, hover gate, `:focus-visible`, reduced-motion block; under emulated reduced-motion transitions compute to `none`; Brush/Eraser/Bucket contain `svg.btn-icon`, no emoji; console `[]`; refreshed `ui-controls.png` shows icons |
 
 Node suite after the Phase 1 fixes: `node test.mjs` → 7/7 PASS, exit 0.
 
