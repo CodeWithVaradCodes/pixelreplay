@@ -18,9 +18,11 @@
   with click-and-drag painting, a branching Undo/Redo stack, an animated
   time-lapse Replay, flood fill, PNG export, and `localStorage` persistence.
 - **GitHub:** https://github.com/CodeWithVaradCodes/pixelreplay
-  (public, branch `main`, HEAD `79dc0da` "Replace emoji tool glyphs with inline
-  SVG icons (brush/eraser/bucket)"; full log via `git log --oneline`:
-  c06763d → 14b3141 → 37a8b6b → 7a5887a → 509336a → 79dc0da)
+  (public, branch `main`, HEAD `cd6f6bf` "Backend finalization: complete-history
+  replay incl. clear frames; clear-on-empty cancels replay; isValidEntry
+  rejects empty/duplicate cells; load() guarded against circular data;
+  5 new tests"); full log via `git log --oneline`:
+  c06763d → 14b3141 → 37a8b6b → 7a5887a → 509336a → 79dc0da → cd6f6bf
 - **Local run (required — do not use `file://`):** `python -m http.server 8000
   --bind 127.0.0.1` in the project folder, then open http://127.0.0.1:8000/.
   ES-module scripts and `localStorage` need an http origin; opening
